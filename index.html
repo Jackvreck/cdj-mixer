@@ -911,7 +911,15 @@ function viewSize(){let w=window.innerWidth,hh=window.innerHeight;
     /* en pantalla completa las barras del sistema son temporales: mantenemos el tamaño completo y que aparezcan encima */
     w=Math.max(w,vmax[k][0],sw);hh=Math.max(hh,vmax[k][1],sh);vmax[k]=[w,hh];}
   return[w,hh];}
-function layoutRoot(){const[w,hh]=viewSize(),s=cfg.scale||1;const sig=w+'x'+hh+'@'+s;if(sig===lastLay&&app.style.width)return;lastLay=sig;ROT=hh>w*1.05;app.classList.toggle('rot',ROT);
+/* zona segura (notch/barras): en pantalla completa la tomamos con las barras escondidas y no la cambiamos,
+   así las barras del sistema aparecen encima sin mover la app */
+let insProbe=null;const insMin={};
+function readInsets(){if(!insProbe){insProbe=document.createElement('div');insProbe.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';document.body.appendChild(insProbe);}
+  const c=getComputedStyle(insProbe);return[parseFloat(c.paddingTop)||0,parseFloat(c.paddingRight)||0,parseFloat(c.paddingBottom)||0,parseFloat(c.paddingLeft)||0];}
+function stableInsets(land){const now=readInsets();const full=isApp()||!!document.fullscreenElement;if(!full)return now;const k=land?'l':'p';
+  const m=insMin[k];insMin[k]=m?m.map((v,i)=>Math.min(v,now[i])):now;return insMin[k];}
+function layoutRoot(){const[w,hh]=viewSize(),s=cfg.scale||1;const ins=stableInsets(w>hh);const sig=w+'x'+hh+'@'+s+'|'+ins.join(',');if(sig===lastLay&&app.style.width)return;lastLay=sig;ROT=hh>w*1.05;app.classList.toggle('rot',ROT);
+  const[t,r,b,l]=ins.map(v=>v/s+'px');app.style.padding=ROT?`${r} ${b} ${l} ${t}`:`${t} ${r} ${b} ${l}`;
   if(ROT){app.style.width=hh/s+'px';app.style.height=w/s+'px';app.style.left=w+'px';app.style.transform=`rotate(90deg) scale(${s})`;}
   else{app.style.width=w/s+'px';app.style.height=hh/s+'px';app.style.left='0px';app.style.transform=s===1?'none':`scale(${s})`;}sizeVars();}
 function sizeVars(){const H=app.clientHeight,W=app.clientWidth;if(!H)return;const S=app.style;app.classList.toggle('short',H<370);app.classList.toggle('tiny',H<320);S.setProperty('--padh2',clamp(Math.round(H*0.085),28,42)+'px');
@@ -1196,7 +1204,7 @@ function frame(now){const dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
   try{syncTick();for(const d of decks)d.tick(dt);autoTick(now);fxTick();meterTick();drawZooms();drawPhls();drawOverviews();
     for(const u of updaters){if(u.el.offsetParent!==null)u.fn();}}catch(err){console.error(err);}
   requestAnimationFrame(frame);}
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!isApp()){vmax.l=[0,0];vmax.p=[0,0];}setTimeout(layoutRoot,200);});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!isApp()){vmax.l=[0,0];vmax.p=[0,0];delete insMin.l;delete insMin.p;}setTimeout(layoutRoot,200);});
 document.addEventListener('touchmove',e=>{if(e.target&&e.target.closest&&e.target.closest('input'))return;e.preventDefault();},{passive:false});
 ['gesturestart','gesturechange','dblclick','contextmenu'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
