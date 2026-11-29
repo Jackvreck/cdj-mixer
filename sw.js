@@ -1,6 +1,6 @@
 // CDJ Mixer — service worker: permite abrir la app sin internet.
 // Cambia VERSION cada vez que subas un index.html nuevo, para que los celulares tomen la actualización.
-const VERSION = 'cdj-mixer-v1';
+const VERSION = 'cdj-mixer-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put('index.html', copy)); return r; })
         .catch(() => caches.match('index.html'))
     );
