@@ -360,6 +360,7 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0}
 .ssub{font-size:12px;color:#8a8a8a}
 .ver{font-size:12px;color:#777;margin-right:8px;font-family:'Barlow',sans-serif}
 .diag{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:99;background:rgba(0,0,0,.85);color:#7fe08f;border:1px solid #2f9a46;border-radius:6px;padding:8px 12px;font:13px/1.35 monospace;white-space:pre;pointer-events:none}
+.native .fsb,.native .webonly{display:none!important}
 </style>
 </head>
 <body>
@@ -784,11 +785,11 @@ function addDemos(){ensureCtx();if(lib.entries.some(e=>e.demo)){toast('Los demos
   lib.view='files';renderBrowse();}
 
 /* ================= settings ================= */
-const APP_VERSION='2026.11.29-4';
+const APP_VERSION='2026.11.29-5';
 const cfg=Object.assign({diag:false,hot:false,cue:false,syncDef:true,autoFs:false,scale:1,mtDef:true,barSync:true,loopBar:true,saveSongs:true,autoAn:true},(()=>{try{return JSON.parse(lsGet('cdj.cfg')||'{}');}catch(e){return{};}})());
 decks.forEach(d=>{d.sync=!!cfg.syncDef;d.loopLen=8;d.mt=!!cfg.mtDef;});
 function saveCfg(){lsSet('cdj.cfg',JSON.stringify(cfg));applyCfg();}
-function applyCfg(){app.classList.toggle('no-hot',!cfg.hot);app.classList.toggle('no-cue',!cfg.cue);layoutRoot();}
+function applyCfg(){app.classList.toggle('native',typeof IS_NATIVE!=='undefined'&&IS_NATIVE);app.classList.toggle('no-hot',!cfg.hot);app.classList.toggle('no-cue',!cfg.cue);layoutRoot();}
 /* ================= UI components ================= */
 const updaters=[];
 function reg(el,fn){updaters.push({el,fn});}
@@ -875,7 +876,7 @@ const hots=d=>h('div',{class:'hots'},[0,1,2,3,4,5,6,7].map(k=>Pad(d,k)));
 function Screen(d){
   const mb=h('div',{class:'mbar'},d.i===0?Btn('WAVEFORM',{cls:'mb',down:()=>setMode('wave')}):Btn('MIXER',{cls:'mb',down:openMixer}),
     Btn('BROWSE',{cls:'mb',down:()=>openBrowse(d.i,'track')}),Btn('PLAYLIST',{cls:'mb',down:()=>openBrowse(d.i,'playlist')}),Btn('SEARCH',{cls:'mb',down:()=>openBrowse(d.i,'search')}),
-    d.i===0?Btn('⛶',{cls:'mb ic',down:fullscreen}):Btn('⚙',{cls:'mb ic',down:openSettings}));
+    d.i===0?Btn('⛶',{cls:'mb ic fsb',down:fullscreen}):Btn('⚙',{cls:'mb ic',down:openSettings}));
   return h('div',{class:'scr'},mb,Header(d),PhaseLine(d),ZoomBox('deck',d),InfoRow(d),OvRow(d),jumps(d),LoopRow(d),hots(d));}
 function InfoPanel(d){return h('div',{class:'ip'},Header(d),InfoRow(d),OvRow(d),jumps(d),LoopRow(d),hots(d));}
 function MixCol(){const kr=(lab,k,o)=>h('div',{class:'kr'},Knob('',()=>mixer.ch[0][k],chSet(0,k),.5,o),h('span',{class:'kl',text:lab}),Knob('',()=>mixer.ch[1][k],chSet(1,k),.5,o));
@@ -899,14 +900,15 @@ function FullMixer(){const strip=i=>{const c=mixer.ch[i],kn=(l,k,o)=>Knob(l,()=>
 function buildApp(){
   const deckView=h('div',{class:'view',id:'deckView'},Side(decks[0]),Screen(decks[0]),MixCol(),Screen(decks[1]),Side(decks[1]));
   const wtop=h('div',{class:'wtop'},Btn('DECKS',{cls:'mb',down:()=>setMode('deck')}),Btn('MIXER',{cls:'mb',down:openMixer}),Btn('BROWSE',{cls:'mb',down:()=>openBrowse(null,'track')}),
-    Btn('PLAYLIST',{cls:'mb',down:()=>openBrowse(null,'playlist')}),Btn('SEARCH',{cls:'mb',down:()=>openBrowse(null,'search')}),Btn('QUANTIZE',{cls:'mb qb',down:()=>Q.on=!Q.on,lit:()=>Q.on}),Btn('⛶',{cls:'mb ic',down:fullscreen}),Btn('⚙',{cls:'mb ic',down:openSettings}));
+    Btn('PLAYLIST',{cls:'mb',down:()=>openBrowse(null,'playlist')}),Btn('SEARCH',{cls:'mb',down:()=>openBrowse(null,'search')}),Btn('QUANTIZE',{cls:'mb qb',down:()=>Q.on=!Q.on,lit:()=>Q.on}),Btn('⛶',{cls:'mb ic fsb',down:fullscreen}),Btn('⚙',{cls:'mb ic',down:openSettings}));
   const waveView=h('div',{class:'view',id:'waveView'},Side(decks[0]),h('div',{class:'wcen'},wtop,ZoomBox('wave',null),h('div',{class:'wbot'},InfoPanel(decks[0]),WaveMix(),InfoPanel(decks[1]))),Side(decks[1]));
   app.append(deckView,waveView,...buildOverlays());setMode(ui.mode);applyCfg();}
 function setMode(m){ui.mode=m;app.classList.toggle('m-deck',m==='deck');app.classList.toggle('m-wave',m==='wave');lsSet('cdj.mode',m);sizeVars();}
 function setZoom(z){ui.zoom=clamp(z,1.2,48);lsSet('cdj.zoom',String(ui.zoom));}
 
 /* layout & rotation */
-function isApp(){try{return matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;}catch(e){return false;}}
+const IS_NATIVE=/CDJMixerApp/.test(navigator.userAgent);
+function isApp(){if(IS_NATIVE)return true;try{return matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;}catch(e){return false;}}
 const vmax={l:[0,0],p:[0,0]};let lastLay='';
 function viewSize(){let w=window.innerWidth,hh=window.innerHeight;
   const full=(typeof isApp==='function'&&isApp())||!!document.fullscreenElement;
@@ -1190,11 +1192,11 @@ function Settings(){const row=(t,s,get,set)=>h('div',{class:'srow'},h('div',{cla
     row('Hot cues (pads A–H)','Muestra los botones de hot cue debajo de cada deck.',()=>cfg.hot,v=>{cfg.hot=v;}),
     row('Botón CUE','Muestra el botón CUE y su indicador.',()=>cfg.cue,v=>{cfg.cue=v;}),
     row('Diagnóstico de pantalla','Muestra medidas de la pantalla en vivo (para resolver problemas con las barras del celular).',()=>cfg.diag,v=>{cfg.diag=v;}),
-    row('Pantalla completa al tocar','Entra a pantalla completa con el primer toque (Chrome).',()=>cfg.autoFs,v=>{cfg.autoFs=v;}),
+    IS_NATIVE?null:row('Pantalla completa al tocar','Entra a pantalla completa con el primer toque (Chrome).',()=>cfg.autoFs,v=>{cfg.autoFs=v;}),
     h('div',{class:'srow'},h('div',{class:'stx'},h('b',{text:'Tamaño de la interfaz'}),h('small',{text:'Agranda o achica todo.'})),h('div',{class:'seg2'},[0.9,1,1.15,1.3].map(s=>Btn(Math.round(s*100)+'%',{down:()=>{cfg.scale=s;saveCfg();},lit:()=>cfg.scale===s})))),
-    h('div',{class:'srow'},h('div',{class:'stx'},h('b',{text:'Instalar como app'}),Txt(()=>isApp()?'Ya estás usando la app instalada.':instEvt?'Agrega CDJ Mixer a tu celular con su propio ícono.':'Desde Chrome: menú ⋮ → Instalar app / Agregar a pantalla principal.','ssub')),
+    h('div',{class:'srow webonly'},h('div',{class:'stx'},h('b',{text:'Instalar como app'}),Txt(()=>isApp()?'Ya estás usando la app instalada.':instEvt?'Agrega CDJ Mixer a tu celular con su propio ícono.':'Desde Chrome: menú ⋮ → Instalar app / Agregar a pantalla principal.','ssub')),
       Btn('INSTALAR',{cls:'tog',down:async()=>{if(!instEvt){toast(isApp()?'Ya está instalada':'Usa el menú ⋮ de Chrome → Instalar app');return;}instEvt.prompt();try{await instEvt.userChoice;}catch(e){}instEvt=null;}})),
-    h('div',{class:'srow'},h('div',{class:'stx'},h('b',{text:'Pantalla completa'}),h('small',{text:'Oculta la barra del navegador y gira a horizontal.'})),Btn(Txt(()=>document.fullscreenElement?'SALIR':'⛶ ACTIVAR',''),{cls:'tog',down:()=>fullscreen()})));
+    h('div',{class:'srow webonly'},h('div',{class:'stx'},h('b',{text:'Pantalla completa'}),h('small',{text:'Oculta la barra del navegador y gira a horizontal.'})),Btn(Txt(()=>document.fullscreenElement?'SALIR':'⛶ ACTIVAR',''),{cls:'tog',down:()=>fullscreen()})));
   const list=h('div',{class:'slist'},inner);scroller(list,inner,()=>{});
   return h('div',{class:'panel setp'},h('div',{class:'mxh'},h('b',{text:'CONFIGURACIÓN'}),h('span',{class:'ver',text:'versión '+APP_VERSION}),Btn('LISTO',{down:closeOvl})),list);}
 let wl=null;async function wake(){try{if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null);}}catch(e){}}

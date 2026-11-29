@@ -1,0 +1,47 @@
+name: Compilar app Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build-log.txt
+        shell: bash -o pipefail {0}
+      - name: Publicar APK en la página
+        run: |
+          mkdir -p apk
+          cp android/app/build/outputs/apk/release/app-release.apk apk/CDJMixer.apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add apk/CDJMixer.apk
+          git commit -m "APK compilado automáticamente" || echo "sin cambios"
+          git push
+      - name: Guardar registro si falla
+        if: failure()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git fetch origin build-logs || true
+          git checkout -B build-logs
+          git add -f build-log.txt
+          git commit -m "Registro de compilación fallida" || true
+          git push -f origin build-logs
