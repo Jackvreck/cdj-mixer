@@ -384,6 +384,9 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0}
 .gmenu .gtap{grid-column:span 1;font-size:14px;background:#1d2b3a;border-color:#3ea1ff;color:#9fd0ff}
 .gmenu{grid-template-columns:repeat(6,1fr)}
 .gmenu .gbpm,.gmenu .gsm,.gmenu .gtap{grid-column:span 1}
+.gmenu .gbig.g2{grid-column:span 2;font-size:17px}
+.gmenu .ghere{background:#3a0d0d;border-color:#ff5b5b;color:#fff}
+#app.m-deck .gmenu p{display:none}
 </style>
 </head>
 <body>
@@ -615,6 +618,9 @@ class Deck{
     if(op.t==='bar')this.barOff=mod(this.barOff+op.v,4);
     else if(op.t==='shift'){const dt=op.v;this.beats=B.map(b=>b+dt);this.hot=this.hot.map(c=>c&&Object.assign({},c,{t:c.t+dt,e:c.e?c.e+dt:null}));this.mem=this.mem.map(m=>Object.assign({},m,{t:m.t+dt}));this.cuePoint+=dt;}
     else if(op.t==='bpm'){const per=60/op.v,first=op.a-Math.floor(op.a/per)*per,bb=[];for(let t=first;t<this.dur;t+=per)bb.push(t);this.beats=Float64Array.from(bb);const ai=Math.round((op.a-first)/per);this.barOff=mod(op.bp-ai,4);if(this.track)this.track.bpm=op.v;}
+    else if(op.t==='anchor'){let i=clamp(this.bi(op.a),0,B.length-1);if(i+1<B.length&&B[i+1]-op.a<op.a-B[i])i++;const dt=op.a-B[i];let nb=Array.from(B,b=>b+dt);
+      const p0=nb.length>1?nb[1]-nb[0]:0.5,p1=nb.length>1?nb[nb.length-1]-nb[nb.length-2]:0.5;let add=0;while(nb[0]-p0>=-0.0005){nb.unshift(nb[0]-p0);add++;}while(nb[0]<0)nb.shift(),add--;while(nb[nb.length-1]+p1<this.dur)nb.push(nb[nb.length-1]+p1);
+      this.beats=Float64Array.from(nb);this.barOff=mod(-(i+add),4);}
     else if(op.t==='half'){const fd=[...B].findIndex((_,i)=>this.barPos(i)===0);this.beats=B.filter((_,i)=>i%2===mod(fd,2));this.barOff=mod(-Math.floor(fd/2),4);}
     else if(op.t==='dbl'){const fd=[...B].findIndex((_,i)=>this.barPos(i)===0);const n=[];for(let i=0;i<B.length;i++){n.push(B[i]);if(i+1<B.length)n.push((B[i]+B[i+1])/2);}this.beats=Float64Array.from(n);this.barOff=mod(-2*fd,4);}
     this.ver++;if(!replay){const L=this.gridOps[this.gridOps.length-1];if(op.t==='bpm'&&L&&L.t==='bpm')this.gridOps[this.gridOps.length-1]=op;else this.gridOps.push(op);this.saveGrid();}}
@@ -809,7 +815,7 @@ function addDemos(){ensureCtx();if(lib.entries.some(e=>e.demo)){toast('Los demos
   lib.view='files';renderBrowse();}
 
 /* ================= settings ================= */
-const APP_VERSION='2026.11.29-7';
+const APP_VERSION='2026.11.29-8';
 const cfg=Object.assign({diag:false,hot:false,cue:false,syncDef:true,autoFs:false,scale:1,mtDef:true,barSync:true,loopBar:true,saveSongs:true,autoAn:true},(()=>{try{return JSON.parse(lsGet('cdj.cfg')||'{}');}catch(e){return{};}})());
 decks.forEach(d=>{d.sync=!!cfg.syncDef;d.loopLen=8;d.mt=!!cfg.mtDef;});
 function saveCfg(){lsSet('cdj.cfg',JSON.stringify(cfg));applyCfg();}
@@ -1212,6 +1218,10 @@ function mediaHTML(){const n=lib.entries.filter(e=>!e.demo).length;return`<div c
 <li>¿Canciones descargadas que no están en rekordbox? Elígelas igual: la app lee el nombre/artista y les calcula <b>BPM, grilla y tonalidad</b>. Aparecen en PLAYLIST → <b>Del celular</b>.</li></ol>
 <span class="act pri" data-act="files">+ Elegir XML y canciones</span>${lib.entries.some(needsAnalysis)?`<span class="act" data-act="analyze">Analizar pendientes (${lib.entries.filter(needsAnalysis).length})</span>`:''}<span class="act" data-act="demo">Probar con DEMO</span>
 <p style="margin-top:10px"><small>El XML y las canciones quedan guardados dentro de la app (⚙ → Canciones guardadas). Si al reabrir no aparecen, es que este modo de abrir no permite guardar: abre el link de la app en Chrome. ${n?`Ahora hay ${n} canción(es) listas.`:''}</small></p></div>`;}
+function kickNear(d,t){const an=d.an;if(!an||!an.rawLo)return t;const r=an.rate,j0=Math.max(1,Math.floor((t-0.045)*r)),j1=Math.min(an.m-1,Math.ceil((t+0.045)*r));let best=0,bj=-1;
+  for(let j=j0;j<=j1;j++){const f=an.rawLo[j]-an.rawLo[j-1]+0.5*(an.rawMi[j]-an.rawMi[j-1]);if(f>best){best=f;bj=j;}}return bj>=0?bj/r:t;}
+function redHere(d){if(!d.buf||!d.beats||!d.beats.length)return;const t0=d.displayPos(),t=kickNear(d,t0);d.gridOp({t:'anchor',a:+t.toFixed(4)});
+  toast(Math.abs(t-t0)>0.002?`Rojo puesto en el kick (ajustado ${Math.round((t-t0)*1000)} ms)`:'Rojo puesto aquí');}
 function setBpm(d,v){v=Math.round(v*100)/100;if(!(v>=40&&v<=250))return;const B=d.beats;if(!B||!B.length)return;const p=d.pos();let i=clamp(d.bi(p),0,B.length-1);if(i+1<B.length&&B[i+1]-p<p-B[i])i++;
   const last=d.gridOps[d.gridOps.length-1],keep=last&&last.t==='bpm';d.gridOp({t:'bpm',v,a:keep?last.a:B[i],bp:keep?last.bp:d.barPos(i)});
   if(d.tkey){anSet(d.tkey,{bpmEdit:v});const en=lib.byKey.get(d.tkey);if(en)rematchOne(en);}}
@@ -1221,8 +1231,8 @@ function gridMenu(d){if(!d.buf){openBrowse(d.i,'track');return;}const gm=h('div'
   const bpmBtn=Btn(Txt(()=>cur().toFixed(2)+' BPM',''),{cls:'gbpm',down:async()=>{const v=await sheet({title:'Escribe el BPM correcto',input:{placeholder:'ej. 128 o 127.5',value:cur().toFixed(2),ok:'Listo'}});if(v){const n=parseFloat(v.replace(',','.'));if(n>=40&&n<=250)setBpm(d,n);else toast('BPM inválido');}}});
   const tap=Btn(Txt(()=>taps.length>1?`TAP ${taps.length}`:'TAP',''),{cls:'gtap',down:()=>{const n=performance.now();if(taps.length&&n-taps[taps.length-1]>2000)taps=[];taps.push(n);if(taps.length>8)taps.shift();
     if(taps.length>=4){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1);let bpm=60000/iv;setBpm(d,bpm);}}});
-  gm.append(info,h('p',{text:'Toca el número para escribir el BPM exacto, usa ± para ajustarlo o TAP al ritmo (4 toques o más). Mueve el rojo al blanco correcto. Todo se guarda para esta canción.'}),
-    Btn('◀ ROJO',{cls:'gbig',down:()=>op({t:'bar',v:1})}),Btn('ROJO ▶',{cls:'gbig',down:()=>op({t:'bar',v:-1})}),
+  gm.append(info,h('p',{text:'Rápido: pausa, arrastra la onda hasta un kick que sea inicio de compás (usa + para zoom) y toca ROJO AQUÍ: se ajusta solo al golpe. BPM: toca el número para escribirlo, usa ± o TAP. Todo se guarda para esta canción.'}),
+    Btn('◀ ROJO',{cls:'gbig g2',down:()=>op({t:'bar',v:1})}),Btn('📍 ROJO AQUÍ',{cls:'gbig g2 ghere',down:()=>redHere(d)}),Btn('ROJO ▶',{cls:'gbig g2',down:()=>op({t:'bar',v:-1})}),
     Btn('−1',{cls:'gsm',down:()=>setBpm(d,cur()-1)}),Btn('−0.1',{cls:'gsm',down:()=>setBpm(d,cur()-0.1)}),bpmBtn,Btn('+0.1',{cls:'gsm',down:()=>setBpm(d,cur()+0.1)}),Btn('+1',{cls:'gsm',down:()=>setBpm(d,cur()+1)}),tap,
     Btn('BPM ÷2',{down:()=>op({t:'half'})}),Btn('BPM ×2',{down:()=>op({t:'dbl'})}),Btn('RESET GRILLA',{down:()=>{d.gridReset();taps=[];}}),
     Btn('◀ 5 ms',{down:()=>op({t:'shift',v:-0.005})}),Btn('5 ms ▶',{down:()=>op({t:'shift',v:0.005})}),Btn('LISTO',{cls:'gok',down:closeOvl}),
