@@ -1,6 +1,6 @@
 {
-  "name": "CDJ Mixer",
-  "short_name": "CDJ Mixer",
+  "name": "CDJ Mobile",
+  "short_name": "CDJ Mobile",
   "description": "Mixer de 2 decks estilo CDJ con tus playlists de rekordbox",
   "id": "./",
   "start_url": "./",
