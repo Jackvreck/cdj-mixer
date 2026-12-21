@@ -1,0 +1,37 @@
+<div id="app">
+  <div class="hd">
+    <button class="b" id="bLib" aria-label="Abrir biblioteca"><svg viewBox="0 0 24 24"><path d="M3 5h12v2.4H3zM3 10.8h12v2.4H3zM3 16.6h7V19H3zM18 5h3v3h-1.5v8.2a2.7 2.7 0 1 1-1.5-2.4z"/></svg></button>
+    <button class="ti" id="ti"><b id="t1">Sin tema</b><span id="t2">Toca para abrir tu biblioteca</span></button>
+    <button class="b" id="bSet" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 6h8.2a3 3 0 0 1 5.6 0H20v2.2h-2.2a3 3 0 0 1-5.6 0H4zM4 15.8h2.2a3 3 0 0 1 5.6 0H20V18h-8.2a3 3 0 0 1-5.6 0H4z"/></svg></button>
+  </div>
+  <canvas id="ov"></canvas>
+  <div class="zw"><canvas id="zo"></canvas><div class="bt" id="bt"><i></i><i></i><i></i><i></i></div><div class="src hide" id="src"></div><div class="tm hide" id="tm"></div></div>
+  <div class="seg" id="seg"><button data-m="bpm">CON BPM</button><button data-m="libre">LIBRE</button></div>
+  <div class="pn" id="pBpm">
+    <div class="r sz" id="sz"></div>
+    <div class="r"><button class="b" id="mvL">◀ MOVER</button><button class="b" id="mvR">MOVER ▶</button><button class="b" id="lpOut">QUITAR LOOP</button><button class="b" id="bGrid">GRID</button></div>
+  </div>
+  <div class="pn hide" id="pLibre">
+    <div class="r"><button class="b" id="fIn">INICIO</button><button class="b" id="fOut">FINAL</button><button class="b" id="fAll">TODO EL TEMA</button><button class="b" id="fRep">REPETIR</button></div>
+    <div class="r"><span class="lb">BPM</span><button class="b num" id="fBpm">--</button><button class="b" id="fTap">TAP</button><button class="b" id="fMed">MEDIR</button></div>
+    <div class="r" id="fsz"></div>
+  </div>
+  <div class="r pads" id="pads"></div>
+  <div class="bp">
+    <div class="t"><button class="big" id="tgt"><small>BPM de los CDJ</small><b id="tgtv">---</b></button><div class="inf"><span>Tema</span><b id="obpm">--</b><span id="pct"></span></div><button class="b" id="tTap">TAP</button></div>
+    <div class="r" id="stp"></div>
+    <div class="r"><button class="b" id="bOrg">ORIGINAL</button><button class="b bl" id="bFix">FIJAR BPM</button><button class="b bl" id="bMt">MASTER TEMPO</button></div>
+  </div>
+  <div class="tr">
+    <button class="b nd" id="ndL"><svg viewBox="0 0 24 24"><path d="M12 5v14L3 12zM21 5v14l-9-7z"/></svg><small>Atrasa</small></button>
+    <button class="b" id="play" aria-label="Play o pausa"><svg viewBox="0 0 24 24"><path d="M3 4l9 8-9 8zM14 4h3v16h-3zM19 4h3v16h-3z"/></svg></button>
+    <button class="b" id="one">EN EL 1<small>toca con el CDJ</small></button>
+    <button class="b nd" id="ndR"><svg viewBox="0 0 24 24"><path d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg><small>Adelanta</small></button>
+  </div>
+  <div class="lib" id="lib">
+    <div class="hd"><input id="q" type="search" placeholder="Buscar tema o artista" autocomplete="off" spellcheck="false"><button class="b" id="libX" aria-label="Cerrar biblioteca">✕</button></div>
+    <div class="seg" id="ltab"><button data-t="rb">REKORDBOX</button><button data-t="cel">CELULAR</button><button data-t="loops">MIS LOOPS</button></div>
+    <div class="cr" id="cr"></div><div class="ls" id="ls"></div>
+  </div>
+  <div id="pg"><i></i><span></span></div><div class="sh" id="sh"><div></div></div><div id="ts" role="status"></div>
+</div>

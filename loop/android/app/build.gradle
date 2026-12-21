@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.jackvreck.cdjloop'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.jackvreck.cdjloop'
+        minSdk 26
+        targetSdk 34
+        versionCode((project.findProperty('vCode') ?: '1').toInteger())
+        versionName "1.${project.findProperty('vCode') ?: '0'}"
+    }
+    signingConfigs {
+        release { // misma firma que CDJ Mobile
+            storeFile file('../../../android/app/cdjmixer.keystore')
+            storePassword 'cdjmixer123'
+            keyAlias 'cdjmixer'
+            keyPassword 'cdjmixer123'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// La página va dentro del APK: funciona sin internet desde la primera vez
+tasks.register('copiarPagina', Copy) {
+    from '../../index.html'
+    into 'src/main/assets'
+}
+preBuild.dependsOn 'copiarPagina'

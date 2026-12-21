@@ -20,6 +20,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (new URL(req.url).pathname.includes('/loop/')) return; // CDJ Loop es otra app: no se mezcla con esta copia
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req, { cache: 'no-store' })
