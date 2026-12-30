@@ -92,29 +92,27 @@ function setIn(t){t=clamp(snap(t),0,T.dur-.05);if(S.sel.e!=null&&t>S.sel.e-.02)S
 function setOut(t){t=clamp(snap(t),0,T.dur-.005);if(t<S.sel.s+.02){toast('El final tiene que ir después del inicio');return;}S.sel.e=t;selChanged();}
 function freeBeats(n){if(!T)return openLib();const b=srcBpm();if(!b){toast('Primero escribe el BPM del tema');return;}const s=S.sel.e!=null||S.inSet?S.sel.s:snap(pos()),e=s+n*60/b;if(e>T.dur-.005){toast('El tema termina antes: usa menos pulsos');return;}
   S.sel={s,e};S.rep=true;S.fn=n;selChanged();applyRate();}
-function setMode(m){if(m===S.mode)return;const p=pos();
+function setMode(m){if(m==='grid')return setEdit(true);S.edit=false;if(m===S.mode)return paint();const p=pos();
   if(T){if(m==='libre'&&S.loop){S.sel={s:S.loop.s,e:S.loop.e};S.rep=true;}
     if(m==='bpm')S.loop=null;}
   S.mode=m;cfg.mode=m;saveCfg();if(T){last={p:p*SR(),t:ctx?ctx.currentTime:0};pushLoop();applyRate();}paint();}
 
 /* ============ correcciones de grilla ============ */
 const an=(k,v)=>{const o=lsG('t.'+k,{});if(v){Object.assign(o,v);lsS('t.'+k,o);}return o;};
-function gridManual(bpm,first,down){bpm=Math.round(bpm*1000)/1000;const per=60/bpm;let f=first-Math.floor(first/per+1e-6)*per;if(f<0)f=0;const g=gridFromCache({bpm,first:f,barOff:0},T.dur);
-  const di=Math.round(((down??first)-f)/per);T.beats=g.beats;T.barOff=mod(-di,4);T.bpm=bpm;T.edited=true;an(T.key,{ed:{bpm,first:f,barOff:T.barOff}});S.loop=null;pushLoop();if(!cfg.fix)S.tgt=bpm;applyRate();ovImg=null;paint();}
+const varios=()=>T.from==='rb'&&!T.edited&&new Set(T.it.rb&&T.it.rb.tempos.map(t=>t.bpm)).size>1;
+/* bpm nuevo con las líneas ancladas en "down" (el 1): lo que ya cuadraba ahí no se mueve */
+function gridManual(bpm,down){bpm=clamp(Math.round(bpm*1000)/1000,30,300);if(varios())toast('Este tema tenía varios BPM en rekordbox: ahora queda con uno solo');
+  const old=srcBpm(),per=60/bpm;let f=down-Math.floor(down/per+1e-6)*per;if(f<0)f=0;const g=gridFromCache({bpm,first:f,barOff:0},T.dur),di=Math.round((down-f)/per);
+  if(Math.abs(bpm-T.bpm)>.0005&&S.free){S.free=0;an(T.key,{free:null});}
+  T.beats=g.beats;T.barOff=mod(-di,4);T.bpm=bpm;T.edited=true;T.anchor=down;an(T.key,{ed:{bpm,first:f,barOff:T.barOff,a:down}});gridDone(old);}
+/* conserva el loop (sobre la grilla nueva) y el BPM de los CDJ si ya lo habías puesto */
+function gridDone(old){const L=S.loop;if(L){const s=near(L.s),e=s+span(s,L.n);S.loop=L.n>=1&&e<T.dur-.005?{s,e,n:L.n}:null;if(S.loop)S.start=s;pushLoop();}
+  if(!cfg.fix&&(!S.tgt||Math.abs(S.tgt-old)<.006))S.tgt=srcBpm();applyRate();paint();}
+const anchor=()=>T.anchor!=null?T.anchor:firstDown();
+const heard=()=>posAt(S.playing?lat():0);
+function gridReset(){const old=srcBpm(),g=T.g0;an(T.key,{ed:null});T.beats=g.beats;T.barOff=g.barOff;T.bpm=Math.round(g.bpm*100)/100;T.edited=false;T.anchor=null;gridDone(old);toast(T.from==='rb'?'Volvió el grid de rekordbox':'Volvió el BPM analizado');}
+function setEdit(v){if(v&&!T)return openLib();S.edit=v;if(v&&S.zoom>6)S.zoom=5;paint();}
 const firstDown=()=>{for(let i=0;i<Math.min(4,T.beats.length);i++)if(barOf(i)===0)return T.beats[i];return T.beats[0]||0;};
-function gridSheet(){if(!T)return openLib();const b=bpmAt(pos())||T.bpm;
-  sheet('Corregir BPM y grid',`<p>${T.from==='rb'&&!T.edited?'Este tema usa el grid de rekordbox.':'Si las líneas no caen en los golpes, corrígelas aquí.'} Los cambios se guardan solo en esta app.</p>
-  <div class="r"><button class="b" data-a="h">½ BPM</button><button class="b" data-a="n">${f2(b)}</button><button class="b" data-a="d">2× BPM</button></div>
-  <button class="b" data-a="one">EL 1 ES AQUÍ</button>
-  <div class="r"><button class="b" data-a="l">◀ 5 ms</button><button class="b" data-a="r">5 ms ▶</button></div>
-  <div class="r"><button class="b" data-a="x">Restaurar</button><button class="b on" data-a="ok">Listo</button></div>`,async a=>{
-    const q=bpmAt(pos())||T.bpm,fd=firstDown();
-    if(a==='h')gridManual(q/2,fd);else if(a==='d')gridManual(q*2,fd);
-    else if(a==='one')gridManual(q,kick(pos()));
-    else if(a==='l'||a==='r')gridManual(q,Math.max(0,fd+(a==='l'?-.005:.005)));
-    else if(a==='x'){an(T.key,{ed:null});const g=T.g0;T.beats=g.beats;T.barOff=g.barOff;T.bpm=g.bpm;T.edited=false;S.loop=null;pushLoop();if(!cfg.fix)S.tgt=g.bpm;applyRate();paint();}
-    else if(a==='n'){const v=await keypad('BPM del tema',q);if(v)gridManual(v,fd);gridSheet();return true;}
-    if(a!=='ok'){const e=$('#sh [data-a="n"]');if(e)e.textContent=f2(bpmAt(pos())||T.bpm);return true;}});}
 /* golpe más cercano (±60 ms) para que "el 1 es aquí" caiga en el bombo */
 function kick(t){const a=T.an,j0=Math.round((t-.06)*a.rate),j1=Math.round((t+.06)*a.rate);let b=0,bj=Math.round(t*a.rate);for(let j=Math.max(1,j0);j<=j1&&j<a.m;j++){const v=Math.max(0,a.rawLo[j]-a.rawLo[j-1])+.5*Math.max(0,a.rawMi[j]-a.rawMi[j-1]);if(v>b){b=v;bj=j;}}return bj/a.rate;}
 
@@ -140,11 +138,11 @@ async function load(it,then){if(loading)return;loading=true;closeLib();closeShee
     const tr=[L.buffer,M.buffer];if(R!==L)tr.push(R.buffer);send({cmd:'buf',L,R,M});
     T={it,key:it.key,name:it.name,title:nm,artist:it.artist||'',tone:key,dur:buf.duration,an:A,beats:g.beats,barOff:g.barOff,bpm:Math.round(g.bpm*100)/100,g0:g,from,cues:[]};
     if(rb){const ab2=rb.marks.slice().sort((a,b)=>(a.num<0)-(b.num<0)||(a.num<0?a.t-b.t:a.num-b.num));let m=0;for(const k of ab2)T.cues.push({l:k.num>=0?'ABCDEFGH'[k.num]||'?':'M'+(++m),t:k.t,e:k.type===4&&k.e>k.t?k.e:null,c:k.rgb||(k.num>=0?HC[k.num%8]:'#e8343a'),n:k.name});}
-    if(c.ed){const g2=gridFromCache(c.ed,buf.duration);T.beats=g2.beats;T.barOff=g2.barOff;T.bpm=c.ed.bpm;T.edited=true;}
-    S.loop=null;S.sel={s:0,e:null};S.inSet=false;S.fn=0;S.free=c.free||0;S.bend=0;
+    if(c.ed){const g2=gridFromCache(c.ed,buf.duration);T.beats=g2.beats;T.barOff=g2.barOff;T.bpm=c.ed.bpm;T.edited=true;T.anchor=c.ed.a;}
+    S.loop=null;S.sel={s:0,e:null};S.inSet=false;S.fn=0;S.free=c.free||0;S.bend=0;S.edit=false;
     const st=T.cues.length?T.cues[0].t:T.beats.length?firstDown():0;S.start=st;last={p:st*SR(),t:0};
     S.tgt=cfg.fix&&cfg.fixBpm?cfg.fixBpm:srcBpm();ovImg=null;pushLoop();applyRate();paint();if(then)then();
-    if(!T.beats.length)toast('No encontré el pulso: escribe el BPM en GRID o usa LIBRE');
+    if(!T.beats.length)toast('No encontré el pulso: ponlo en BPM Y GRID o usa LIBRE');
   }catch(e){toast('No se pudo cargar: '+(e&&e.message||e));}finally{prog();loading=false;}}
 function detectKeySafe(b){try{return detectKey(b);}catch(e){return'';}}
 
@@ -196,7 +194,7 @@ async function refresh(){if(!N){render();return;}lib.busy=true;render();
     if(st.perm){const a=await(await fetch('/native/list')).json();addItems(a.map(x=>({name:x.name,size:x.size,dur:x.dur,title:x.title&&x.title!=='<unknown>'&&x.title!==x.name.replace(/\.[^.]+$/,'')?x.title:'',artist:x.artist==='<unknown>'?'':x.artist,folder:x.folder,url:'/native/audio/m/'+x.id})));}
   }catch(e){toast('No se pudo leer la música: '+e.message);}lib.busy=false;match();render();}
 window.nativeEvent=(k,v)=>{if(k==='perm'&&!v)toast('Sin permiso solo se ve la carpeta de rekordbox');refresh();};
-window.nativeBack=()=>{if($('#sh').classList.contains('show')){const c=closeSheet();if(c)c('close');return true;}if($('#lib').classList.contains('show')){const s=br.stack[br.tab];if(s.length){s.pop();render();}else closeLib();return true;}return false;};
+window.nativeBack=()=>{if($('#sh').classList.contains('show')){const c=closeSheet();if(c)c('close');return true;}if($('#lib').classList.contains('show')){const s=br.stack[br.tab];if(s.length){s.pop();render();}else closeLib();return true;}if(S.edit){setEdit(false);return true;}return false;};
 function pick(acc,cb){const i=document.createElement('input');i.type='file';i.multiple=true;if(acc)i.accept=acc;i.onchange=()=>cb([...i.files]);i.click();}
 async function takeFiles(fs){for(const f of fs)if(/\.xml$/i.test(f.name)){try{setXml(await f.text(),f.name);toast(rbInfo());}catch(e){toast(e.message);}}
   addItems(fs.filter(f=>isAu(f.name)).map(f=>({name:f.name,size:f.size,file:f,folder:'Elegidos'})));render();}
@@ -262,14 +260,24 @@ $('#sz').onclick=e=>{const b=e.target.closest('[data-n]');if(b)tapSize(+b.datase
 $('#fsz').onclick=e=>{const b=e.target.closest('[data-n]');if(b)freeBeats(+b.dataset.n);};
 document.querySelectorAll('#stp .b').forEach(b=>hold(b,()=>{if(!T)return openLib();if(!S.tgt)return toast('Escribe primero el BPM');setTgt(S.tgt+(+b.dataset.n));}));
 $('#seg').onclick=e=>{if(e.target.dataset.m)setMode(e.target.dataset.m);};
-$('#mvL').onclick=need(()=>moveLoop(-1));$('#mvR').onclick=need(()=>moveLoop(1));$('#lpOut').onclick=clearLoop;$('#bGrid').onclick=gridSheet;
+$('#mvL').onclick=need(()=>moveLoop(-1));$('#mvR').onclick=need(()=>moveLoop(1));$('#lpOut').onclick=clearLoop;
+$('#src').onclick=$('#inf').onclick=()=>setEdit(true);$('#gOk').onclick=()=>setEdit(false);$('#gX').onclick=need(gridReset);
+const noB=()=>{if(T.beats.length)return false;toast('Primero escribe el BPM: toca el número');return true;};
+document.querySelectorAll('#pGrid [data-b]').forEach(b=>hold(b,()=>{if(!noB())gridManual(T.bpm+(+b.dataset.b),anchor());}));
+document.querySelectorAll('#pGrid [data-s]').forEach(b=>hold(b,()=>{if(!noB())gridManual(T.bpm,Math.max(0,anchor()+(+b.dataset.s)));}));
+$('#gH').onclick=()=>{if(!noB())gridManual(T.bpm/2,anchor());};$('#gD').onclick=()=>{if(!noB())gridManual(T.bpm*2,anchor());};
+$('#gBL').onclick=()=>{if(!noB()){const p=60/T.bpm,a=anchor()-p;gridManual(T.bpm,a<0?a+4*p:a);}};$('#gBR').onclick=()=>{if(!noB())gridManual(T.bpm,anchor()+60/T.bpm);};
+$('#gOne').onclick=()=>{if(!noB())gridManual(T.bpm,kick(heard()));};
+$('#gBpm').onclick=need(async()=>{const v=await keypad('BPM del tema',T.bpm);if(v)gridManual(v,T.beats.length?anchor():kick(heard()));});
 $('#fIn').onclick=need(()=>setIn(posAt(S.playing?lat():0)));$('#fOut').onclick=need(()=>setOut(posAt(S.playing?lat():0)));
 $('#fAll').onclick=need(()=>{const p=pos();S.sel={s:0,e:null};S.inSet=false;S.fn=0;S.start=0;last={p:(S.playing?p:0)*SR(),t:ctx?ctx.currentTime:0};pushLoop();paint();if(!S.playing)play(0);});
 $('#fRep').onclick=()=>{const p=T?pos():0;S.rep=!S.rep;if(T){if(S.playing)last={p:p*SR(),t:ctx.currentTime};pushLoop();}paint();};
 $('#fBpm').onclick=need(async()=>{const v=await keypad('BPM del tema',srcBpm());if(v)setFree(v);});
 function setFree(v){const same=!cfg.fix&&Math.abs(S.tgt-srcBpm())<.005;S.free=v;an(T.key,{free:v});if(same||!S.tgt)S.tgt=v;applyRate();paint();}
-const tapF=tapper(b=>setFree(b)),tapT=tapper(b=>setTgt(b));
-$('#fTap').addEventListener('pointerdown',()=>{if(T)tapF();else openLib();});$('#tTap').addEventListener('pointerdown',()=>{if(T)tapT();else openLib();});
+/* si suena más rápido o lento, el pulso marcado se lleva al BPM original del tema */
+const orig=b=>S.playing?Math.round(b/rate*10)/10:b;
+const tapF=tapper(b=>setFree(orig(b))),tapG=tapper(b=>gridManual(orig(b),T.beats.length?anchor():kick(heard()))),tapT=tapper(b=>setTgt(b));
+$('#fTap').addEventListener('pointerdown',()=>{if(T)tapF();else openLib();});$('#gTap').addEventListener('pointerdown',()=>{if(T)tapG();});$('#tTap').addEventListener('pointerdown',()=>{if(T)tapT();else openLib();});
 $('#fMed').onclick=need(()=>{if(S.sel.e==null){toast('Marca INICIO y FINAL, y aquí calculo el BPM');return;}const len=S.sel.e-S.sel.s;
   sheet('¿Cuántos beats dura tu sección?',`<p>Con eso calculo el BPM exacto. Un compás tiene 4 beats.</p>${[[1,2,4],[8,16,32]].map(r=>`<div class="r">${r.map(n=>`<button class="b" data-a="${n}">${n}<span style="color:#a2a2a2;font-weight:500;margin-left:7px;font-size:14px">${(60*n/len).toFixed(1)}</span></button>`).join('')}</div>`).join('')}`,a=>{const n=+a;if(n){const b=60*n/len;if(b<30||b>300){toast('Eso daría '+b.toFixed(0)+' BPM. Prueba con otra cantidad.');return true;}S.fn=n;setFree(b);}});});
 $('#tgt').onclick=need(async()=>{const v=await keypad('BPM que marcan los CDJ',S.tgt);if(v)setTgt(v);});
@@ -287,16 +295,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.
 /* ============ pintar ============ */
 function paint(){const r=region();
   $('#t1').textContent=T?T.title:'Sin tema';$('#t2').textContent=T?[T.artist,T.tone,fD(T.dur)].filter(Boolean).join(' · '):'Toca para abrir tu biblioteca';
-  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));$('#pBpm').classList.toggle('hide',S.mode!=='bpm');$('#pLibre').classList.toggle('hide',S.mode!=='libre');
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===(S.edit?'grid':S.mode)));$('#pBpm').classList.toggle('hide',!!S.edit||S.mode!=='bpm');$('#pLibre').classList.toggle('hide',!!S.edit||S.mode!=='libre');$('#pGrid').classList.toggle('hide',!S.edit);$('.bp').classList.toggle('hide',!!S.edit);
+  if(T&&S.edit){$('#gBpm').textContent=T.beats.length?f2(T.bpm):'---';$('#gInfo').textContent='Lleva la línea blanca al primer golpe del compás y toca EL 1 ES AQUÍ. '+(T.edited?'Corrección guardada.':'Se guarda solo.');$('#gX').disabled=!T.edited;}
   document.querySelectorAll('#sz .b').forEach(b=>b.classList.toggle('on',!!S.loop&&+b.dataset.n===S.loop.n));$('#lpOut').disabled=!S.loop;
   const sel=S.sel.e!=null;$('#fIn').classList.toggle('on',sel||!!S.inSet);$('#fOut').classList.toggle('on',sel);$('#fAll').classList.toggle('on',!!T&&!sel&&!S.inSet);$('#fRep').classList.toggle('on',S.rep);$('#fRep').textContent=S.rep?'REPETIR':'UNA VEZ';
   const o=srcBpm();$('#fBpm').textContent=T?f2(o):'--';
   document.querySelectorAll('#fsz .b').forEach(b=>b.classList.toggle('on',sel&&!!o&&Math.abs((S.sel.e-S.sel.s)*o/60-b.dataset.n)<.01));
   $('#tgtv').textContent=T?f2(S.tgt):'---';$('#obpm').textContent=T?f2(o):'--';const k=octave(),pc=(rateNow()-1)*100;$('#pct').textContent=T&&o?(pc>=0?'+':'−')+Math.abs(pc).toFixed(2)+'%'+(k?(k>0?' · ×'+2**k:' · ÷'+2**-k):''):'';
   $('#bFix').classList.toggle('on',cfg.fix);$('#bMt').classList.toggle('on',cfg.mt);$('#play').classList.toggle('on',S.playing);
-  const s=$('#src');s.classList.toggle('hide',!T);if(T){const rb=T.from==='rb'&&!T.edited;s.classList.toggle('rb',rb);s.textContent=rb?'GRID DE REKORDBOX':T.edited?'GRID CORREGIDO':'BPM ANALIZADO';}$('#tm').classList.toggle('hide',!T);
+  const s=$('#src');s.classList.toggle('hide',!T);if(T){const rb=T.from==='rb'&&!T.edited;s.classList.toggle('rb',rb);s.textContent=rb?'GRID DE REKORDBOX':T.edited?'GRID CORREGIDO':'BPM ANALIZADO';s.setAttribute('aria-label','Corregir BPM y grid');}$('#tm').classList.toggle('hide',!T);
   let h='';if(T){h+='<button class="b" data-p="s" style="--c:#e9e9e9">GUARDAR</button>';for(const l of loops)if(l.key===T.key)h+=`<button class="b" data-p="l${l.id}" style="--c:var(--cue)">↻ ${loopLen(l)}<em>${fT(l.s)}</em></button>`;T.cues.forEach((c,i)=>h+=`<button class="b" data-p="c${i}" style="--c:${esc(c.c)}">${c.l}${c.e?' ↻':''}<em>${esc(c.n||fT(c.t))}</em></button>`);}
-  const p=$('#pads');p.classList.toggle('hide',!T);if(p._h!==h){p._h=h;p.innerHTML=h;}dirty=true;}
+  const p=$('#pads');p.classList.toggle('hide',!T||!!S.edit);if(p._h!==h){p._h=h;p.innerHTML=h;}dirty=true;}
 let dirty=true,ovImg=null,ovK='';
 function fit(cv){const w=cv.clientWidth,h=cv.clientHeight,R=Math.min(3,devicePixelRatio||1),W=Math.round(w*R),H=Math.round(h*R);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}const g=cv.getContext('2d');g.setTransform(R,0,0,R,0,0);return{g,w,h,R};}
 const C={lo:'#2b66ff',mi:'#ff8c1a',hi:'#fff'},PH=.35;
@@ -311,7 +320,7 @@ function draw(){requestAnimationFrame(draw);if(document.hidden||$('#lib').classL
   {const{g,w,h}=z,spp=S.zoom/w,cx=w*PH,X=t=>cx+(t-p)/spp,tL=p-cx*spp,tR=p+(w-cx)*spp;
     if(act){g.fillStyle=R.mode===1?'#7a470a':'#20384f';g.fillRect(X(R.s),0,X(R.e)-X(R.s),h);}
     bars(g,X,tL,tR,spp,h/2,h/2*.86,1.35);
-    const B=T.beats;if(B.length)for(let i=Math.max(0,bi(tL));i<B.length&&B[i]<=tR;i++){const x=X(B[i]),bar=barOf(i)===0;if(!bar&&S.zoom>20)continue;g.fillStyle=bar?'rgba(255,45,45,.4)':'rgba(255,255,255,.13)';g.fillRect(x-.5,0,1,h);g.fillStyle=bar?'#ff2d2d':'#d8d8d8';const q=bar?8:5;g.fillRect(x-.75,0,1.5,q);g.fillRect(x-.75,h-q,1.5,q);}
+    const B=T.beats;if(B.length)for(let i=Math.max(0,bi(tL));i<B.length&&B[i]<=tR;i++){const x=X(B[i]),bar=barOf(i)===0;if(!bar&&S.zoom>20)continue;g.fillStyle=S.edit?(bar?'rgba(255,45,45,.95)':'rgba(255,255,255,.5)'):bar?'rgba(255,45,45,.4)':'rgba(255,255,255,.13)';g.fillRect(x-.5,0,S.edit&&bar?2:1,h);g.fillStyle=bar?'#ff2d2d':'#d8d8d8';const q=bar?8:5;g.fillRect(x-.75,0,1.5,q);g.fillRect(x-.75,h-q,1.5,q);}
     g.font='700 12px Barlow,sans-serif';g.textAlign='center';for(const c of T.cues){const x=X(c.t);if(x<-20||x>w+20)continue;g.fillStyle=c.c;g.fillRect(x-.5,0,1.5,h);g.fillRect(x-8,9,17,14);g.fillStyle='#000';g.fillText(c.l,x+.5,20);}
     if(S.mode==='libre'){const H=(t,l,d)=>{const x=X(t);if(x<-30||x>w+30)return;g.fillStyle='#ff8a00';g.fillRect(x-1,0,2,h);g.fillRect(d<0?x-26:x,h/2-15,26,30);g.fillStyle='#000';g.font='700 13px "Barlow Condensed",sans-serif';g.fillText(l,x+d*13,h/2+5);};if(S.sel.e!=null||S.inSet)H(S.sel.s,'INI',-1);if(S.sel.e!=null)H(S.sel.e,'FIN',1);}
     g.fillStyle='#fff';g.fillRect(Math.round(cx)-1,0,2,h);}

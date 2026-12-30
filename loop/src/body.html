@@ -5,20 +5,29 @@
     <button class="b" id="bSet" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 6h8.2a3 3 0 0 1 5.6 0H20v2.2h-2.2a3 3 0 0 1-5.6 0H4zM4 15.8h2.2a3 3 0 0 1 5.6 0H20V18h-8.2a3 3 0 0 1-5.6 0H4z"/></svg></button>
   </div>
   <canvas id="ov"></canvas>
-  <div class="zw"><canvas id="zo"></canvas><div class="bt" id="bt"><i></i><i></i><i></i><i></i></div><div class="src hide" id="src"></div><div class="tm hide" id="tm"></div></div>
-  <div class="seg" id="seg"><button data-m="bpm">CON BPM</button><button data-m="libre">LIBRE</button></div>
+  <div class="zw"><canvas id="zo"></canvas><div class="bt" id="bt"><i></i><i></i><i></i><i></i></div><button class="src hide" id="src"></button><div class="tm hide" id="tm"></div></div>
+  <div class="seg" id="seg"><button data-m="bpm">CON BPM</button><button data-m="libre">LIBRE</button><button data-m="grid">BPM Y GRID</button></div>
   <div class="pn" id="pBpm">
     <div class="r sz" id="sz"></div>
-    <div class="r"><button class="b" id="mvL">◀ MOVER</button><button class="b" id="mvR">MOVER ▶</button><button class="b" id="lpOut">QUITAR LOOP</button><button class="b" id="bGrid">GRID</button></div>
+    <div class="r"><button class="b" id="mvL">◀ MOVER</button><button class="b" id="mvR">MOVER ▶</button><button class="b" id="lpOut">QUITAR LOOP</button></div>
   </div>
   <div class="pn hide" id="pLibre">
     <div class="r"><button class="b" id="fIn">INICIO</button><button class="b" id="fOut">FINAL</button><button class="b" id="fAll">TODO EL TEMA</button><button class="b" id="fRep">REPETIR</button></div>
     <div class="r"><span class="lb">BPM</span><button class="b num" id="fBpm">--</button><button class="b" id="fTap">TAP</button><button class="b" id="fMed">MEDIR</button></div>
     <div class="r" id="fsz"></div>
   </div>
+  <div class="pn hide" id="pGrid">
+    <div class="gl" id="gInfo"></div>
+    <div class="r gb"><button class="b" data-b="-.1">−0.1</button><button class="b" data-b="-.01">−0.01</button><button class="b num" id="gBpm">--</button><button class="b" data-b=".01">+0.01</button><button class="b" data-b=".1">+0.1</button></div>
+    <div class="r"><button class="b" id="gH">½ BPM</button><button class="b" id="gTap">TAP</button><button class="b" id="gD">2× BPM</button></div>
+    <button class="b g1" id="gOne">EL 1 ES AQUÍ</button>
+    <div class="gl">Mover todas las líneas</div>
+    <div class="r"><button class="b" data-s="-.01">◀ 10 ms</button><button class="b" data-s="-.001">◀ 1 ms</button><button class="b" data-s=".001">1 ms ▶</button><button class="b" data-s=".01">10 ms ▶</button></div>
+    <div class="r"><button class="b" id="gBL">◀ 1 BEAT</button><button class="b" id="gBR">1 BEAT ▶</button><button class="b" id="gX">RESTAURAR</button><button class="b ok" id="gOk">LISTO</button></div>
+  </div>
   <div class="r pads" id="pads"></div>
   <div class="bp">
-    <div class="t"><button class="big" id="tgt"><small>BPM de los CDJ</small><b id="tgtv">---</b></button><div class="inf"><span>Tema</span><b id="obpm">--</b><span id="pct"></span></div><button class="b" id="tTap">TAP</button></div>
+    <div class="t"><button class="big" id="tgt"><small>BPM de los CDJ</small><b id="tgtv">---</b></button><div class="inf" id="inf"><span>Tema</span><b id="obpm">--</b><span id="pct"></span></div><button class="b" id="tTap">TAP</button></div>
     <div class="r" id="stp"></div>
     <div class="r"><button class="b" id="bOrg">ORIGINAL</button><button class="b bl" id="bFix">FIJAR BPM</button><button class="b bl" id="bMt">MASTER TEMPO</button></div>
   </div>
